@@ -50,6 +50,11 @@ public class AuthInterceptor implements HandlerInterceptor {
       token = authorization.substring(BEARER_PREFIX.length()).trim();
     }
 
+    // EventSource / SSE 无法自定义请求头，兜底从 query 参数读取 token。
+    if (token == null || token.isEmpty()) {
+      token = request.getParameter("token");
+    }
+
     TokenInfo tokenInfo = TokenUtils.verify(token);
     if (tokenInfo == null || tokenInfo.getUserName() == null) {
       response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

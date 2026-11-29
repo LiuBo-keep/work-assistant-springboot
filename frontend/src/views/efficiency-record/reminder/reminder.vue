@@ -109,7 +109,7 @@
               <!-- 一次性 -->
               <template v-if="r.repeatType === 'once'">
                 <el-icon :size="11"><Clock /></el-icon>
-                <span>{{ formatDateTime(r.datetime) }}</span>
+                <span>{{ formatDateTime(r.nextFireAt) }}</span>
                 <span v-if="r.enabled" class="countdown"
                       :class="{ soon: getCountdownMs(r) < 3600000 }">{{ formatCountdown(r) }}</span>
               </template>
@@ -117,19 +117,19 @@
               <!-- 每天 -->
               <template v-else-if="r.repeatType === 'daily'">
                 <el-icon :size="11"><Refresh /></el-icon>
-                <span>每天 {{ r.time }}</span>
+                <span>每天 {{ r.triggerTime }}</span>
                 <span v-if="r.enabled" class="countdown">{{ formatCountdown(r) }}</span>
               </template>
 
               <!-- 每周 -->
               <template v-else-if="r.repeatType === 'weekly'">
                 <el-icon :size="11"><Refresh /></el-icon>
-                <span>{{ formatWeekdays(r.weekdays) }} {{ r.time }}</span>
+                <span>{{ formatWeekdays(r.weekdays) }} {{ r.triggerTime }}</span>
                 <span v-if="r.enabled" class="countdown">{{ formatCountdown(r) }}</span>
               </template>
             </div>
 
-            <div class="r-desc" v-if="r.desc">{{ r.desc }}</div>
+            <div class="r-desc" v-if="r.description">{{ r.description }}</div>
           </div>
 
           <!-- 操作 -->
@@ -200,12 +200,12 @@
 
         <!-- 仅一次：日期时间 -->
         <el-form-item v-if="form.repeatType === 'once'" label="提醒时间" required>
-          <el-date-picker v-model="form.datetime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="选择日期时间" style="width:100%" />
+          <el-date-picker v-model="form.remindAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="选择日期时间" style="width:100%" />
         </el-form-item>
 
         <!-- 每天/每周：时间 -->
         <el-form-item v-else label="提醒时刻" required>
-          <el-time-picker v-model="form.time" format="HH:mm" value-format="HH:mm" placeholder="选择时刻" style="width:140px" />
+          <el-time-picker v-model="form.triggerTime" format="HH:mm" value-format="HH:mm" placeholder="选择时刻" style="width:140px" />
         </el-form-item>
 
         <!-- 每周：星期选择 -->
@@ -216,6 +216,18 @@
               class="weekday-btn" :class="{ active: form.weekdays.includes(i) }"
               @click="toggleWeekday(i)"
             >{{ w }}</button>
+          </div>
+        </el-form-item>
+
+        <!-- 通知渠道 -->
+        <el-form-item label="通知渠道">
+          <div class="channel-picker">
+            <button
+              v-for="c in channelOptions" :key="c.key"
+              class="channel-btn" :class="{ active: form.notifyChannel === c.key }"
+              :disabled="c.disabled"
+              @click="form.notifyChannel = c.key"
+            >{{ c.label }}</button>
           </div>
         </el-form-item>
 
@@ -246,29 +258,10 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { Plus, Bell, Clock, Refresh, Edit, Delete, Briefcase, CoffeeCup, Calendar, Coffee, More, Grid } from '@element-plus/icons-vue'
-
-/* ============================================================
-   持久化
-   ============================================================ */
-const STORAGE_KEY = 'work-assistant:reminders'
-
-function loadReminders() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
-}
-
-function saveReminders(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
-  } catch {
-  }
-}
+import reminderService from '@/services/reminder/reminder.service.js'
+import browser from '@/store/persistent/browser'
 
 /* ============================================================
    常量
@@ -331,7 +324,8 @@ const weekdayNames = ['周日', '周一', '周二', '周三', '周四', '周五'
 /* ============================================================
    State
    ============================================================ */
-const reminders = ref(loadReminders())
+const reminders = ref([])
+const loading = ref(false)
 const activeCategory = ref('all')
 const activeStatus = ref('all')
 
@@ -342,8 +336,18 @@ const toastMsg = ref(null)
 
 const form = ref({
   title: '', category: 'work', repeatType: 'once',
-  datetime: '', time: '09:00', weekdays: [], desc: ''
+  remindAt: '', triggerTime: '09:00', weekdays: [], desc: '',
+  notifyChannel: 'WEB'
 })
+
+/* ============================================================
+   通知渠道
+   ============================================================ */
+const channelOptions = [
+  { key: 'WEB', label: '网页弹窗' },
+  { key: 'DING_TALK', label: '钉钉机器人（预留）', disabled: true },
+  { key: 'PUSH_PLUS', label: '微信推送（预留）', disabled: true }
+]
 
 /* ============================================================
    通知权限
@@ -403,49 +407,33 @@ function countByStatus(key) {
 
 const canSave = computed(() => {
   if (!form.value.title.trim()) return false
-  if (form.value.repeatType === 'once') return !!form.value.datetime
-  if (form.value.repeatType === 'daily') return !!form.value.time
-  if (form.value.repeatType === 'weekly') return !!form.value.time && form.value.weekdays.length > 0
+  if (form.value.repeatType === 'once') return !!form.value.remindAt
+  if (form.value.repeatType === 'daily') return !!form.value.triggerTime
+  if (form.value.repeatType === 'weekly') return !!form.value.triggerTime && form.value.weekdays.length > 0
   return false
 })
 
 /* ============================================================
-   下次触发时间计算
+   数据加载
    ============================================================ */
-function getNextTriggerTime(r) {
-  const now = new Date()
-
-  if (r.repeatType === 'once') {
-    return new Date(r.datetime)
+async function loadReminders() {
+  loading.value = true
+  try {
+    const res = await reminderService.list()
+    reminders.value = res.data?.data ?? res.data ?? []
+  } catch (e) {
+    console.error(e)
+  } finally {
+    loading.value = false
   }
-
-  if (r.repeatType === 'daily') {
-    const [h, m] = r.time.split(':').map(Number)
-    const next = new Date(now)
-    next.setHours(h, m, 0, 0)
-    if (next <= now) next.setDate(next.getDate() + 1)
-    return next
-  }
-
-  if (r.repeatType === 'weekly') {
-    const [h, m] = r.time.split(':').map(Number)
-    const sortedDays = [...r.weekdays].sort()
-    for (let offset = 0; offset <= 7; offset++) {
-      const candidate = new Date(now)
-      candidate.setDate(candidate.getDate() + offset)
-      candidate.setHours(h, m, 0, 0)
-      if (sortedDays.includes(candidate.getDay()) && candidate > now) {
-        return candidate
-      }
-    }
-  }
-  return null
 }
 
+/* ============================================================
+   下次触发时间（后端已计算 nextFireAt，直接展示倒计时）
+   ============================================================ */
 function getCountdownMs(r) {
-  const next = getNextTriggerTime(r)
-  if (!next) return Infinity
-  return next.getTime() - Date.now()
+  if (!r.nextFireAt) return Infinity
+  return new Date(r.nextFireAt).getTime() - Date.now()
 }
 
 function formatCountdown(r) {
@@ -475,72 +463,18 @@ function formatWeekdays(days) {
 }
 
 /* ============================================================
-   定时器调度
+   触发通知（由 SSE 消息触发）
    ============================================================ */
-const timers = new Map()
-
-function scheduleReminder(r) {
-  clearTimer(r.id)
-  if (!r.enabled) return
-
-  const next = getNextTriggerTime(r)
-  if (!next) return
-
-  const delay = next.getTime() - Date.now()
-  if (delay < 0) {
-    // 一次性且已过期：自动停用
-    if (r.repeatType === 'once') {
-      r.enabled = false
-      saveReminders(reminders.value)
-    }
-    return
-  }
-
-  // 最大 setTimeout 限制约 24.8 天，超出则分段调度
-  const MAX_DELAY = 2147483647
-  if (delay > MAX_DELAY) {
-    const id = setTimeout(() => scheduleReminder(r), MAX_DELAY)
-    timers.set(r.id, id)
-    return
-  }
-
-  const id = setTimeout(() => {
-    fireReminder(r)
-    if (r.repeatType !== 'once') {
-      scheduleReminder(r) // 重新调度下一次
-    } else {
-      r.enabled = false
-      saveReminders(reminders.value)
-    }
-  }, delay)
-
-  timers.set(r.id, id)
-}
-
-function clearTimer(id) {
-  if (timers.has(id)) {
-    clearTimeout(timers.get(id))
-    timers.delete(id)
-  }
-}
-
-function rescheduleAll() {
-  reminders.value.forEach(r => scheduleReminder(r))
-}
-
-/* ============================================================
-   触发通知
-   ============================================================ */
-function fireReminder(r) {
-  const title = r.title
-  const body = r.desc || `${getCategory(r.category).label} 提醒`
+function fireReminder(payload) {
+  const title = payload.title
+  const body = payload.description || `${getCategory(payload.category).label} 提醒`
 
   if (notifyPermission.value === 'granted') {
     try {
       new Notification(title, {
         body,
         icon: '/favicon.ico',
-        tag: r.id
+        tag: payload.id
       })
     } catch {
       showToast(title, body)
@@ -557,24 +491,75 @@ function showToast(title, body) {
   }, 5000)
 }
 
-function testNotify(r) {
-  fireReminder(r)
+/* ============================================================
+   SSE 实时推送
+   ============================================================ */
+let eventSource = null
+
+function connectSse() {
+  const token = browser.accessToken
+  if (!token || eventSource) return
+
+  eventSource = new EventSource(`/api/v1/reminder/stream?token=${encodeURIComponent(token)}`)
+
+  eventSource.addEventListener('reminder', (e) => {
+    try {
+      const payload = JSON.parse(e.data)
+      fireReminder(payload)
+      // 提醒触发后刷新列表（状态可能已变化，如一次性提醒停用）
+      loadReminders()
+    } catch (err) {
+      console.error('parse reminder event failed', err)
+    }
+  })
+
+  eventSource.onerror = () => {
+    // 连接中断，稍后自动重连（EventSource 自带重连，这里不主动关闭）
+  }
+}
+
+function disconnectSse() {
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
 }
 
 /* ============================================================
    操作
    ============================================================ */
-function toggleEnabled(r) {
-  r.enabled = !r.enabled
-  saveReminders(reminders.value)
-  if (r.enabled) scheduleReminder(r)
-  else clearTimer(r.id)
+async function toggleEnabled(r) {
+  try {
+    const res = await reminderService.toggle(r.id)
+    const updated = res.data?.data ?? res.data
+    const idx = reminders.value.findIndex(x => x.id === r.id)
+    if (idx >= 0) reminders.value[idx] = updated
+  } catch (e) {
+    console.error(e)
+  }
 }
 
-function removeReminder(id) {
-  clearTimer(id)
-  reminders.value = reminders.value.filter(r => r.id !== id)
-  saveReminders(reminders.value)
+async function removeReminder(id) {
+  try {
+    await reminderService.remove(id)
+    reminders.value = reminders.value.filter(r => r.id !== id)
+  } catch (e) {
+    console.error(e)
+  }
+}
+
+async function testNotify(r) {
+  try {
+    const res = await reminderService.test(r.id)
+    // 后端返回是否推送成功；若成功，前端不再重复弹窗
+    if (res.data?.data === true) {
+      // 已由 SSE 链路推送，等待 EventSource 收到即可
+    }
+  } catch (e) {
+    console.error(e)
+    // 推送接口异常时，前端兜底本地弹窗
+    fireReminder(r)
+  }
 }
 
 /* ── 表单 ── */
@@ -585,8 +570,9 @@ function openAdd() {
   const pad = n => String(n).padStart(2, '0')
   form.value = {
     title: '', category: 'work', repeatType: 'once',
-    datetime: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`,
-    time: '09:00', weekdays: [], desc: ''
+    remindAt: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:00`,
+    triggerTime: '09:00', weekdays: [], desc: '',
+    notifyChannel: 'WEB'
   }
   showForm.value = true
   nextTick(() => titleInputRef.value?.focus())
@@ -596,8 +582,9 @@ function openEdit(r) {
   editingId.value = r.id
   form.value = {
     title: r.title, category: r.category, repeatType: r.repeatType,
-    datetime: r.datetime || '', time: r.time || '09:00',
-    weekdays: [...(r.weekdays || [])], desc: r.desc || ''
+    remindAt: r.nextFireAt || '', triggerTime: r.triggerTime || '09:00',
+    weekdays: [...(r.weekdays || [])], desc: r.description || '',
+    notifyChannel: r.notifyChannel || 'WEB'
   }
   showForm.value = true
   nextTick(() => titleInputRef.value?.focus())
@@ -618,52 +605,41 @@ function toggleWeekday(day) {
   else form.value.weekdays.push(day)
 }
 
-function saveForm() {
+async function saveForm() {
   if (!canSave.value) return
 
-  if (editingId.value) {
-    const idx = reminders.value.findIndex(r => r.id === editingId.value)
-    if (idx >= 0) {
-      Object.assign(reminders.value[idx], { ...form.value })
-      scheduleReminder(reminders.value[idx])
-    }
-  } else {
-    const newReminder = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      ...form.value,
-      enabled: true,
-      createdAt: new Date().toISOString()
-    }
-    reminders.value.unshift(newReminder)
-    scheduleReminder(newReminder)
+  const payload = {
+    id: editingId.value || null,
+    title: form.value.title,
+    description: form.value.desc,
+    category: form.value.category,
+    repeatType: form.value.repeatType,
+    weekdays: form.value.weekdays,
+    triggerTime: form.value.triggerTime,
+    remindAt: form.value.remindAt,
+    notifyChannel: form.value.notifyChannel
   }
 
-  saveReminders(reminders.value)
-  closeForm()
+  try {
+    await reminderService.save(payload)
+    closeForm()
+    await loadReminders()
+  } catch (e) {
+    console.error(e)
+  }
 }
 
 /* ============================================================
    生命周期
    ============================================================ */
 onMounted(() => {
-  rescheduleAll()
-  // 页面切回前台时重新校准（防止后台 timer 被节流）
-  document.addEventListener('visibilitychange', onVisibilityChange)
+  loadReminders()
+  connectSse()
 })
-
-function onVisibilityChange() {
-  if (document.visibilityState === 'visible') {
-    rescheduleAll()
-  }
-}
 
 onBeforeUnmount(() => {
-  timers.forEach(id => clearTimeout(id))
-  timers.clear()
-  document.removeEventListener('visibilitychange', onVisibilityChange)
+  disconnectSse()
 })
-
-watch(reminders, (v) => saveReminders(v), { deep: true })
 </script>
 
 <style lang="scss" scoped>
@@ -1237,7 +1213,6 @@ watch(reminders, (v) => saveReminders(v), { deep: true })
   display: flex;
   gap: 6px;
 }
-
 .weekday-btn {
   width: 42px;
   height: 36px;
@@ -1252,6 +1227,39 @@ watch(reminders, (v) => saveReminders(v), { deep: true })
 
   &:hover {
     border-color: var(--brand-primary-soft);
+  }
+
+  &.active {
+    background: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #fff;
+  }
+}
+
+/* 通知渠道选择 */
+.channel-picker {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.channel-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1.5px solid var(--color-border);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-regular);
+  cursor: pointer;
+  transition: all .15s;
+
+  &:hover:not(:disabled) {
+    border-color: var(--brand-primary-soft);
+  }
+
+  &:disabled {
+    opacity: .45;
+    cursor: not-allowed;
   }
 
   &.active {
