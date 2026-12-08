@@ -241,34 +241,15 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { Plus, Search, Check, Checked, Delete, Edit, Top, Bottom, Calendar } from '@element-plus/icons-vue'
-
-/* ============================================================
-   持久化：localStorage
-   ============================================================ */
-const STORAGE_KEY = 'work-assistant:todos'
-
-function loadTodos() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? JSON.parse(raw) : []
-  } catch {
-    return []
-  }
-}
-
-function saveTodos(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
-  } catch {
-  }
-}
+import { ElMessage } from 'element-plus'
+import todoService from '@/services/efficiency-record/todo/todo.service'
 
 /* ============================================================
    状态
    ============================================================ */
-const todos = ref(loadTodos())
+const todos = ref([])
 const keyword = ref('')
 const activeStatus = ref('all')
 const activePriority = ref('all')
@@ -401,21 +382,24 @@ function countByPriority(key) {
 /* ============================================================
    操作
    ============================================================ */
-function toggleDone(todo) {
-  todo.done = !todo.done
-  todo.doneAt = todo.done ? new Date().toISOString() : null
-  saveTodos(todos.value)
+async function toggleDone(todo) {
+  const res = await todoService.toggle(todo.id)
+  if (res.code !== 200) return ElMessage.error(res.error || '操作失败')
+  const idx = todos.value.findIndex(t => t.id === todo.id)
+  if (idx >= 0) todos.value[idx] = res.data
 }
 
-function removeTodo(id) {
+async function removeTodo(id) {
+  const res = await todoService.remove(id)
+  if (res.code !== 200) return ElMessage.error(res.error || '删除失败')
   todos.value = todos.value.filter(t => t.id !== id)
   if (selectedId.value === id) selectedId.value = null
-  saveTodos(todos.value)
 }
 
-function clearDone() {
+async function clearDone() {
+  const res = await todoService.clearDone()
+  if (res.code !== 200) return ElMessage.error(res.error || '操作失败')
   todos.value = todos.value.filter(t => !t.done)
-  saveTodos(todos.value)
 }
 
 /* ── 表单 ── */
@@ -457,29 +441,35 @@ function addTag() {
   tagInput.value = ''
 }
 
-function saveForm() {
+async function saveForm() {
   if (!form.value.title.trim()) return
   if (tagInput.value.trim()) addTag()
 
-  if (editingId.value) {
-    const idx = todos.value.findIndex(t => t.id === editingId.value)
-    if (idx >= 0) Object.assign(todos.value[idx], { ...form.value, updatedAt: new Date().toISOString() })
-  } else {
-    todos.value.unshift({
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      ...form.value,
-      done: false,
-      doneAt: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    })
+  const payload = {
+    title: form.value.title,
+    desc: form.value.desc,
+    priority: form.value.priority,
+    dueDate: form.value.dueDate,
+    tags: form.value.tags
   }
-  saveTodos(todos.value)
+
+  if (editingId.value) {
+    const res = await todoService.update(editingId.value, payload)
+    if (res.code !== 200) return ElMessage.error(res.error || '保存失败')
+    const idx = todos.value.findIndex(t => t.id === editingId.value)
+    if (idx >= 0) todos.value[idx] = res.data
+  } else {
+    const res = await todoService.add(payload)
+    if (res.code !== 200) return ElMessage.error(res.error || '新建失败')
+    todos.value.unshift(res.data)
+  }
   closeForm()
 }
 
-// 监听变化自动保存
-watch(todos, (v) => saveTodos(v), { deep: true })
+/* ---- 生命周期：加载待办 ---- */
+onMounted(async () => {
+  todos.value = await todoService.getAll()
+})
 </script>
 
 <style lang="scss" scoped>

@@ -44,6 +44,31 @@ class MonitorService extends BaseService {
   apiLogs() {
     return this.get('/api/v1/monitor/apis/logs')
   }
+
+  /** 查询限流黑名单列表 */
+  blockList() {
+    return this.get('/api/v1/monitor/blocklist/list')
+  }
+
+  /** 自动检测异常目标（频繁触发限流的账户/IP） */
+  abnormalList() {
+    return this.get('/api/v1/monitor/blocklist/abnormal')
+  }
+
+  /** 清除异常检测统计 */
+  abnormalClear() {
+    return this.delete('/api/v1/monitor/blocklist/abnormal/clear')
+  }
+
+  /** 拉黑 / 解除拉黑（enabled=false 即解除） */
+  blockSave(payload) {
+    return this.post('/api/v1/monitor/blocklist/save', { data: payload })
+  }
+
+  /** 删除黑名单条目（等价解除拉黑） */
+  blockDelete(id) {
+    return this.delete(`/api/v1/monitor/blocklist/${id}`)
+  }
 }
 
 export default new MonitorService()

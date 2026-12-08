@@ -18,6 +18,11 @@ public class NotifyRequest {
    */
   private NotifyType notifyType;
 
+  /**
+   * 所属用户（用于按用户取通知渠道配置，实现多用户隔离）
+   */
+  private String owner;
+
 
   /**
    * 通知标题

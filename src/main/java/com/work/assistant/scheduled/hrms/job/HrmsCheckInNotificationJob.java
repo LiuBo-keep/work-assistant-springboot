@@ -47,9 +47,10 @@ public class HrmsCheckInNotificationJob {
   /**
    * 上班打卡成功通知
    */
-  public void morningCheckInNotification() {
+  public void morningCheckInNotification(String owner) {
 
     notifyIfCheckedIn(
+        owner,
         CheckInType.CHECK_IN_AT_WORK,
         "上班打卡成功"
     );
@@ -58,9 +59,10 @@ public class HrmsCheckInNotificationJob {
   /**
    * 下班打卡成功通知
    */
-  public void afternoonCheckInNotification() {
+  public void afternoonCheckInNotification(String owner) {
 
     notifyIfCheckedIn(
+        owner,
         CheckInType.CHECK_OUT_AT_WORK,
         "下班打卡成功"
     );
@@ -71,8 +73,8 @@ public class HrmsCheckInNotificationJob {
    *
    * @return true 表示已推送通知；false 表示未打卡或已通知过（无需推送）。
    */
-  public boolean checkAndNotify(CheckInType checkInType, String title) {
-    return notifyIfCheckedIn(checkInType, title);
+  public boolean checkAndNotify(String owner, CheckInType checkInType, String title) {
+    return notifyIfCheckedIn(owner, checkInType, title);
   }
 
   /**
@@ -83,21 +85,20 @@ public class HrmsCheckInNotificationJob {
    * 2. 未打卡 -> 直接返回，不发送任何通知
    * 3. 已打卡且尚未通知 -> 发送"打卡成功"通知，并标记为已通知（避免重复发送）
    */
-  private boolean notifyIfCheckedIn(CheckInType checkInType,
+  private boolean notifyIfCheckedIn(String owner, CheckInType checkInType,
                                     String title) {
 
     try {
 
-      HrmsNotifyConfig config = hrmsNotifyConfigRepository.findEnabledConfig();
+      HrmsNotifyConfig config = hrmsNotifyConfigRepository.findByOwnerAndEnabledTrue(owner);
       if (config == null) {
-        log.warn("hrms notify config not enabled");
         return false;
       }
 
       LocalDate today = LocalDate.now();
 
       // 查询当天打卡记录
-      HrmsCardRecord hrmsCardRecord = hrmsCardRecordRepository.findByClockInDateAndClockInType(today, checkInType);
+      HrmsCardRecord hrmsCardRecord = hrmsCardRecordRepository.findByOwnerAndClockInDateAndClockInType(owner, today, checkInType);
 
       // 未打卡：不做任何操作
       if (hrmsCardRecord == null) {
@@ -110,7 +111,7 @@ public class HrmsCheckInNotificationJob {
       }
 
       // 构建打卡成功通知请求
-      NotifyRequest notifyRequest = buildNotifyRequest(checkInType, title);
+      NotifyRequest notifyRequest = buildNotifyRequest(owner, checkInType, title);
 
       // 执行通知
       notifyManager.notify(notifyRequest);
@@ -119,10 +120,10 @@ public class HrmsCheckInNotificationJob {
       hrmsCardRecord.setNotified(Boolean.TRUE);
       hrmsCardRecordRepository.save(hrmsCardRecord);
 
-      log.info("check in success notification sent, type={}", checkInType);
+      log.info("check in success notification sent, owner={}, type={}", owner, checkInType);
       return true;
     } catch (Exception e) {
-      log.error("check in notification error, type={}", checkInType, e);
+      log.error("check in notification error, owner={}, type={}", owner, checkInType, e);
       return false;
     }
   }
@@ -131,6 +132,7 @@ public class HrmsCheckInNotificationJob {
    * 构建通知请求
    */
   private NotifyRequest buildNotifyRequest(
+      String owner,
       CheckInType checkInType,
       String title) {
 
@@ -145,6 +147,8 @@ public class HrmsCheckInNotificationJob {
     notifyRequest.setNotifyType(
         NotifyType.DING_TALK
     );
+
+    notifyRequest.setOwner(owner);
 
     notifyRequest.setTitle(title);
 

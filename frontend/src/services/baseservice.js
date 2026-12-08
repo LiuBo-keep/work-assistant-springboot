@@ -61,7 +61,8 @@ export default class BaseService {
 
             return Promise.reject({
               code: 403,
-              error: i18n.global.t('无此权限')
+              error: i18n.global.t('无此权限'),
+              message: i18n.global.t('无此权限')
             })
           }
 
@@ -79,25 +80,32 @@ export default class BaseService {
 
             return Promise.reject({
               code: 401,
-              error: '会话过期，请重新登陆'
+              error: '会话过期，请重新登陆',
+              message: '会话过期，请重新登陆'
             })
           }
 
-          // 优先提取后端 FaultResponse 的错误信息
+          // 提取后端错误信息：兼容两种结构
+          // 1) FaultResponse：{ error: { message } }
+          // 2) RestResponse / 限流等：{ code, message, data }
           let message = error.response.statusText || error.response.data || status
           if (error.response.data?.error?.message) {
             message = error.response.data.error.message
+          } else if (typeof error.response.data === 'object' && error.response.data?.message) {
+            message = error.response.data.message
           }
 
           return Promise.reject({
             code: status,
-            error: message
+            error: message,
+            message
           })
         }
 
         return Promise.reject({
           code: 500,
-          error: error.message || error.stack
+          error: error.message || error.stack,
+          message: error.message || error.stack
         })
       }
     )

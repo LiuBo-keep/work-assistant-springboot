@@ -1,8 +1,10 @@
 package com.work.assistant.scheduled.hrms;
 
+import com.work.assistant.biz.hrms.repository.HrmsNotifyConfigRepository;
 import com.work.assistant.scheduled.hrms.job.HrmsCardRecordPullJob;
 import com.work.assistant.scheduled.monitor.TaskExecutionRecorder;
 import java.time.LocalTime;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -48,13 +50,20 @@ public class HrmsCardRecordPullTask {
   private final HrmsCardRecordPullJob hrmsCardRecordPullJob;
 
   /**
+   * 通知配置仓库（用于遍历启用配置的用户）
+   */
+  private final HrmsNotifyConfigRepository hrmsNotifyConfigRepository;
+
+  /**
    * 任务执行记录器（用于系统监控面板展示执行历史）
    */
   private final TaskExecutionRecorder taskExecutionRecorder;
 
   public HrmsCardRecordPullTask(HrmsCardRecordPullJob hrmsCardRecordPullJob,
+                                HrmsNotifyConfigRepository hrmsNotifyConfigRepository,
                                 TaskExecutionRecorder taskExecutionRecorder) {
     this.hrmsCardRecordPullJob = hrmsCardRecordPullJob;
+    this.hrmsNotifyConfigRepository = hrmsNotifyConfigRepository;
     this.taskExecutionRecorder = taskExecutionRecorder;
   }
 
@@ -92,23 +101,30 @@ public class HrmsCardRecordPullTask {
 
     try {
 
+      // 遍历所有启用了打卡配置的用户，分别拉取各自的打卡记录
+      List<String> owners = hrmsNotifyConfigRepository.findEnabledOwners();
+
       // 上午打卡拉取
       // 执行区间：08:55 ~ 09:30
       // 在此时间窗口内：每 5 分钟执行一次
       // 目的： 防止 HRMS 数据延迟
       if (between(now, MORNING_START, MORNING_END)) {
-        log.info("execute morning pull");
-        taskExecutionRecorder.execute("hrmsCardRecordPull.morning",
-            () -> hrmsCardRecordPullJob.pullMorning());
+        log.info("execute morning pull, owners={}", owners.size());
+        for (String owner : owners) {
+          taskExecutionRecorder.execute("hrmsCardRecordPull.morning",
+              () -> hrmsCardRecordPullJob.pullMorning(owner));
+        }
       }
 
       // 下午打卡拉取
       // 执行区间：17:30 ~ 22:10
       // 说明：下班时间不固定，所以窗口设置较长
       if (between(now, AFTERNOON_START, AFTERNOON_END)) {
-        log.info("execute afternoon pull");
-        taskExecutionRecorder.execute("hrmsCardRecordPull.afternoon",
-            () -> hrmsCardRecordPullJob.pullAfternoon());
+        log.info("execute afternoon pull, owners={}", owners.size());
+        for (String owner : owners) {
+          taskExecutionRecorder.execute("hrmsCardRecordPull.afternoon",
+              () -> hrmsCardRecordPullJob.pullAfternoon(owner));
+        }
       }
 
     } catch (Exception e) {

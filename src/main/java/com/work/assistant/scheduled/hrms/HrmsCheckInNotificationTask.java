@@ -1,8 +1,10 @@
 package com.work.assistant.scheduled.hrms;
 
+import com.work.assistant.biz.hrms.repository.HrmsNotifyConfigRepository;
 import com.work.assistant.scheduled.hrms.job.HrmsCheckInNotificationJob;
 import com.work.assistant.scheduled.monitor.TaskExecutionRecorder;
 import java.time.LocalTime;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -103,13 +105,20 @@ public class HrmsCheckInNotificationTask {
   private final HrmsCheckInNotificationJob hrmsCheckInNotificationJob;
 
   /**
+   * 通知配置仓库（用于遍历启用配置的用户）
+   */
+  private final HrmsNotifyConfigRepository hrmsNotifyConfigRepository;
+
+  /**
    * 任务执行记录器（用于系统监控面板展示执行历史）
    */
   private final TaskExecutionRecorder taskExecutionRecorder;
 
   public HrmsCheckInNotificationTask(HrmsCheckInNotificationJob hrmsCheckInNotificationJob,
+                                     HrmsNotifyConfigRepository hrmsNotifyConfigRepository,
                                      TaskExecutionRecorder taskExecutionRecorder) {
     this.hrmsCheckInNotificationJob = hrmsCheckInNotificationJob;
+    this.hrmsNotifyConfigRepository = hrmsNotifyConfigRepository;
     this.taskExecutionRecorder = taskExecutionRecorder;
   }
 
@@ -147,16 +156,23 @@ public class HrmsCheckInNotificationTask {
 
     try {
 
+      // 遍历所有启用了打卡配置的用户，分别检测各自的打卡状态并推送通知
+      List<String> owners = hrmsNotifyConfigRepository.findEnabledOwners();
+
       // 上午打卡通知逻辑。
       if (between(now, MORNING_START, MORNING_END)) {
-        taskExecutionRecorder.execute("hrmsCheckInNotification.morning",
-            () -> hrmsCheckInNotificationJob.morningCheckInNotification());
+        for (String owner : owners) {
+          taskExecutionRecorder.execute("hrmsCheckInNotification.morning",
+              () -> hrmsCheckInNotificationJob.morningCheckInNotification(owner));
+        }
       }
 
       // 下午打卡通知逻辑。
       if (between(now, AFTERNOON_START, AFTERNOON_END)) {
-        taskExecutionRecorder.execute("hrmsCheckInNotification.afternoon",
-            () -> hrmsCheckInNotificationJob.afternoonCheckInNotification());
+        for (String owner : owners) {
+          taskExecutionRecorder.execute("hrmsCheckInNotification.afternoon",
+              () -> hrmsCheckInNotificationJob.afternoonCheckInNotification(owner));
+        }
       }
 
     } catch (Exception e) {

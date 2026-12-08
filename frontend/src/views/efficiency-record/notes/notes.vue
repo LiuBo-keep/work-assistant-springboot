@@ -298,8 +298,8 @@ function backToList() {
 }
 
 /* ---- 搜索 ---- */
-function doSearch() {
-  noteList.value = notesService.search({
+async function doSearch() {
+  noteList.value = await notesService.search({
     keyword: keyword.value,
     category: filterCat.value,
   })
@@ -326,13 +326,13 @@ async function selectNote(note) {
 
 /* ---- 新建笔记 ---- */
 async function createNote() {
-  const res = notesService.add({
+  const res = await notesService.add({
     title: '无标题',
     content: '',
     category: '其他',
   })
-  if (res.code !== 200) return
-  doSearch()
+  if (res.code !== 200) return ElMessage.error(res.error || '新建失败')
+  await doSearch()
   // 新建笔记直接进入编辑模式
   currentId.value = res.data.id
   current.value = { ...res.data }
@@ -354,7 +354,7 @@ async function saveNote() {
   if (editorInst && !previewMode.value) {
     current.value.content = editorInst.getMarkdown()
   }
-  const res = notesService.update(current.value.id, {
+  const res = await notesService.update(current.value.id, {
     title: current.value.title,
     content: current.value.content,
     category: current.value.category,
@@ -364,19 +364,20 @@ async function saveNote() {
   isDirty.value = false
   // 更新列表中的数据
   current.value = { ...res.data }
-  doSearch()
+  await doSearch()
 }
 
 /* ---- 删除笔记 ---- */
-function removeNote() {
+async function removeNote() {
   if (!current.value) return
-  notesService.remove(current.value.id)
+  const res = await notesService.remove(current.value.id)
+  if (res.code !== 200) return ElMessage.error(res.error || '删除失败')
   ElMessage.success('已删除')
   current.value = null
   currentId.value = null
   isDirty.value = false
   if (isMobile.value) showList.value = true
-  doSearch()
+  await doSearch()
   destroyEditor()
 }
 

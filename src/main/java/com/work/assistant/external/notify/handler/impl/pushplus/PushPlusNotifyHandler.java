@@ -44,7 +44,7 @@ public class PushPlusNotifyHandler implements NotifyHandler {
   @Override
   public NotifyResponse notify(NotifyRequest request) {
 
-    NotifyConfigInfo notifyConfig = notifyConfigProvider.getNotifyConfig(NotifyType.PUSH_PLUS);
+    NotifyConfigInfo notifyConfig = notifyConfigProvider.getNotifyConfig(NotifyType.PUSH_PLUS, request.getOwner());
     if (ObjectUtils.isEmpty(notifyConfig)
         || StringUtils.isAnyBlank(notifyConfig.getPushPlusUrl(), notifyConfig.getPushPlusToken())) {
       return NotifyResponse.builder().success(false).message("pushplus config missing").build();

@@ -78,6 +78,12 @@ public class HrmsCardRecord {
   @Column(name = "notified")
   private Boolean notified = Boolean.FALSE;
 
+  /**
+   * 所属用户（数据隔离）
+   */
+  @Column(name = "owner", nullable = false)
+  private String owner;
+
   @Version
   @Column(name = "version_num")
   private Integer versionNum = 0;

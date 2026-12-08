@@ -5,6 +5,7 @@ import com.work.assistant.biz.security.metadata.SecurityAuthResponse;
 import com.work.assistant.biz.user.model.SysUser;
 import com.work.assistant.biz.user.service.UserService;
 import com.work.assistant.common.security.TokenUtils;
+import com.work.assistant.config.ratelimit.RateLimit;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,6 +35,7 @@ public class SecurityAuthController {
    * @param request 用户名与密码
    * @return 令牌、角色与显示名称
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping
   public SecurityAuthResponse getToken(@RequestBody SecurityAuthRequest request)
       throws com.work.assistant.common.exception.WorkAssistantException {

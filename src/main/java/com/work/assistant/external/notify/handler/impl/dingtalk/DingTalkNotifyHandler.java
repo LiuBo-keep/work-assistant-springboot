@@ -52,7 +52,7 @@ public class DingTalkNotifyHandler implements NotifyHandler {
   public NotifyResponse notify(NotifyRequest request) {
 
 
-    NotifyConfigInfo notifyConfig = notifyConfigProvider.getNotifyConfig(NotifyType.DING_TALK);
+    NotifyConfigInfo notifyConfig = notifyConfigProvider.getNotifyConfig(NotifyType.DING_TALK, request.getOwner());
     if (ObjectUtils.isEmpty(notifyConfig)) {
       return NotifyResponse.builder().success(false).message("").build();
     }
