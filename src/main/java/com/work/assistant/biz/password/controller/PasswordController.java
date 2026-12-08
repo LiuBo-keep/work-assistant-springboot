@@ -47,7 +47,7 @@ public class PasswordController {
   /**
    * 查询当前用户全部密码条目。
    */
-  @RateLimit(limit = 1, window = 1, message = "操作过于频繁，请稍后再试")
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/list")
   public List<PasswordEntryResponse> list(
       @RequestAttribute("authUserName") String owner,
