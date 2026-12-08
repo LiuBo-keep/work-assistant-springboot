@@ -7,6 +7,7 @@ import com.work.assistant.biz.user.model.UserRole;
 import com.work.assistant.biz.user.service.UserService;
 import com.work.assistant.common.exception.WorkAssistantException;
 import com.work.assistant.common.response.RestResponse;
+import com.work.assistant.config.ratelimit.RateLimit;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +39,7 @@ public class UserController {
   /**
    * 查询当前登录用户信息。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/me")
   public RestResponse me(@RequestAttribute("authUserName") String userName) {
     UserInfoResponse info = userService.currentUser(userName);
@@ -47,6 +49,7 @@ public class UserController {
   /**
    * 查询全部用户（仅超管）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/list")
   public RestResponse list(
       @RequestAttribute("authUserName") String userName,
@@ -59,6 +62,7 @@ public class UserController {
   /**
    * 新增用户（仅超管）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/save")
   public RestResponse save(
       @RequestAttribute("authUserName") String userName,
@@ -74,6 +78,7 @@ public class UserController {
   /**
    * 删除用户（仅超管，不允许删除自己）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @DeleteMapping("/{id}")
   public RestResponse delete(
       @RequestAttribute("authUserName") String userName,
@@ -87,6 +92,7 @@ public class UserController {
   /**
    * 修改当前登录用户自己的密码（所有角色均可）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/change-password")
   public RestResponse changePassword(
       @RequestAttribute("authUserName") String userName,

@@ -208,7 +208,8 @@ const menuGroups = ref([
           { icon: Connection, index: '/monitor/threads', title: '线程监控' },
           { icon: AlarmClock, index: '/monitor/tasks', title: '定时任务' },
           { icon: Coin, index: '/monitor/database', title: '数据库监控' },
-          { icon: Monitor, index: '/monitor/api-monitor', title: '接口监控' }
+          { icon: Monitor, index: '/monitor/api-monitor', title: '接口监控' },
+          { icon: Lock, index: '/monitor/blocklist', title: '异常账户/IP' }
         ]
       },
       {

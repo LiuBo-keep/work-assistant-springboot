@@ -161,6 +161,11 @@ const routes = [
         meta: { title: '接口监控', active: '/monitor/api-monitor', auth: true, roles: ['ADMIN'] }
       },
       {
+        path: '/monitor/blocklist',
+        component: () => import('../views/monitor/blocklist.vue'),
+        meta: { title: '异常账户/IP', active: '/monitor/blocklist', auth: true, roles: ['ADMIN'] }
+      },
+      {
         path: '/backup',
         redirect: '/backup/database-backup',
         meta: { roles: ['ADMIN'] }

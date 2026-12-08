@@ -74,6 +74,12 @@ public class ToolFavorite {
   private Integer clickCount;
 
   /**
+   * 所属用户（数据隔离）
+   */
+  @Column(name = "owner", nullable = false)
+  private String owner;
+
+  /**
    * 创建时间
    */
   @Column(name = "created_at")

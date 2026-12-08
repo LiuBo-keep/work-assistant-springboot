@@ -5,6 +5,7 @@ import com.work.assistant.biz.password.metadata.PasswordEntrySaveRequest;
 import com.work.assistant.biz.password.metadata.PublicKeyResponse;
 import com.work.assistant.biz.password.service.PasswordEntryService;
 import com.work.assistant.common.crypto.RsaKeyManager;
+import com.work.assistant.config.ratelimit.RateLimit;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,6 +38,7 @@ public class PasswordController {
   /**
    * 下发服务端 RSA 公钥（用于客户端加密上传密码）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/public-key")
   public PublicKeyResponse publicKey() {
     return new PublicKeyResponse("RSA", rsaKeyManager.getPublicKeyBase64());
@@ -45,6 +47,7 @@ public class PasswordController {
   /**
    * 查询当前用户全部密码条目。
    */
+  @RateLimit(limit = 1, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/list")
   public List<PasswordEntryResponse> list(
       @RequestAttribute("authUserName") String owner,
@@ -55,6 +58,7 @@ public class PasswordController {
   /**
    * 新增密码条目。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/save")
   public PasswordEntryResponse save(
       @RequestAttribute("authUserName") String owner,
@@ -68,6 +72,7 @@ public class PasswordController {
   /**
    * 删除密码条目。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @DeleteMapping("/{id}")
   public void delete(
       @RequestAttribute("authUserName") String owner,

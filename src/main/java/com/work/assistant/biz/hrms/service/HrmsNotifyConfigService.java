@@ -36,12 +36,15 @@ public class HrmsNotifyConfigService {
    *
    */
   @Transactional(rollbackOn = Exception.class)
-  public void save(HrmsNotifyConfigSaveRequest request) {
+  public void save(HrmsNotifyConfigSaveRequest request, String owner) {
     HrmsNotifyConfig hrmsNotifyConfig;
     if (request.getId() == null) {
        hrmsNotifyConfig = hrmsNotifyConfigConvert.fromHrmsNotifyConfigCreateRequest(request);
+       hrmsNotifyConfig.setOwner(owner);
     }else {
-       hrmsNotifyConfig = hrmsNotifyConfigRepository.findById(request.getId()).orElse(null);
+       hrmsNotifyConfig = hrmsNotifyConfigRepository.findById(request.getId())
+           .filter(c -> owner.equals(c.getOwner()))
+           .orElse(null);
        if (ObjectUtils.isEmpty(hrmsNotifyConfig)){
            return;
        }
@@ -52,14 +55,21 @@ public class HrmsNotifyConfigService {
   }
 
   /**
-   * 查询
+   * 查询当前用户的配置
    */
-  public HrmsNotifyConfigQueryResponse query() {
+  public HrmsNotifyConfigQueryResponse query(String owner) {
     HrmsNotifyConfigQueryResponse response = new HrmsNotifyConfigQueryResponse();
-    List<HrmsNotifyConfig> hrmsNotifyConfigList = hrmsNotifyConfigRepository.findAll();
-    if (CollectionUtils.isNotEmpty(hrmsNotifyConfigList)) {
-      HrmsNotifyConfig first = hrmsNotifyConfigList.getFirst();
-      response = hrmsNotifyConfigQueryResponseConvert.fromHrmsNotifyConfig(first);
+    HrmsNotifyConfig config = hrmsNotifyConfigRepository.findByOwnerAndEnabledTrue(owner);
+    if (config == null) {
+      // 允许未启用时也能查到配置用于回显；回退为按 owner 查第一条
+      List<HrmsNotifyConfig> all = hrmsNotifyConfigRepository.findAll();
+      config = all.stream()
+          .filter(c -> owner.equals(c.getOwner()))
+          .findFirst()
+          .orElse(null);
+    }
+    if (config != null) {
+      response = hrmsNotifyConfigQueryResponseConvert.fromHrmsNotifyConfig(config);
     }
     return response;
   }

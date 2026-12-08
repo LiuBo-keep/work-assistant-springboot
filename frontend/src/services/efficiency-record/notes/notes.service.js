@@ -1,29 +1,11 @@
 /**
- * NotesService — 工作笔记本地存储服务
- * 数据存于 localStorage，key: wa.notes
+ * NotesService — 工作笔记服务端存储服务
+ * 数据由服务端落库（PostgreSQL note 表），按当前登录用户隔离
  */
+import BaseService from '../../baseservice'
 
-const STORAGE_KEY = 'wa.notes'
-
-function load() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-  } catch {
-    return []
-  }
-}
-
-function save(list) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
-}
-
-function genId() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
-}
-
-function now() {
-  return new Date().toISOString()
-}
+const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+const now = () => new Date().toISOString()
 
 function formatDate(iso) {
   const d = new Date(iso)
@@ -43,65 +25,64 @@ function relativeTime(iso) {
   return formatDate(iso).slice(5)  // 超过 7 天显示 MM-DD
 }
 
-class NotesService {
+class NotesService extends BaseService {
 
   /** 获取全部，按更新时间倒序 */
-  getAll() {
-    return load().sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+  async getAll() {
+    const res = await this.get('/api/v1/note/list')
+    if (res.code !== 200) return []
+    const list = res.data || []
+    return list.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
   }
 
   /** 搜索：标题 + 内容 + 分类 */
-  search({ keyword = '', category = '' } = {}) {
+  async search({ keyword = '', category = '' } = {}) {
+    const all = await this.getAll()
     const kw = keyword.trim().toLowerCase()
-    return this.getAll().filter(item => {
+    return all.filter(item => {
       const matchKw = !kw || item.title.toLowerCase().includes(kw) ||
-        item.content.toLowerCase().includes(kw)
+        (item.content || '').toLowerCase().includes(kw)
       const matchCat = !category || item.category === category
       return matchKw && matchCat
     })
   }
 
   /** 新增 */
-  add(data) {
-    const list = load()
-    const record = {
-      id: genId(),
-      title: data.title || '无标题',
-      content: data.content || '',
-      category: data.category || '其他',
-      createdAt: now(),
-      updatedAt: now()
-    }
-    list.unshift(record)
-    save(list)
-    return { code: 200, data: record }
+  async add(data) {
+    const res = await this.post('/api/v1/note/save', {
+      data: {
+        title: data.title || '无标题',
+        content: data.content || '',
+        category: data.category || '其他'
+      }
+    })
+    if (res.code !== 200) return { code: res.code, error: res.error || '新建失败' }
+    return { code: 200, data: res.data }
   }
 
   /** 更新 */
-  update(id, data) {
-    const list = load()
-    const idx = list.findIndex(i => i.id === id)
-    if (idx === -1) return { code: 404, error: '笔记不存在' }
-    list[idx] = {
-      ...list[idx],
-      title: data.title ?? list[idx].title,
-      content: data.content ?? list[idx].content,
-      category: data.category ?? list[idx].category,
-      updatedAt: now()
-    }
-    save(list)
-    return { code: 200, data: list[idx] }
+  async update(id, data) {
+    const res = await this.post('/api/v1/note/save', {
+      data: {
+        id,
+        title: data.title,
+        content: data.content,
+        category: data.category
+      }
+    })
+    if (res.code !== 200) return { code: res.code, error: res.error || '保存失败' }
+    return { code: 200, data: res.data }
   }
 
   /** 删除 */
-  remove(id) {
-    save(load().filter(i => i.id !== id))
-    return { code: 200 }
+  async remove(id) {
+    const res = await this.delete(`/api/v1/note/${id}`)
+    return { code: res.code, error: res.error }
   }
 
   /** 统计字数（去除 Markdown 标记） */
   static wordCount(content) {
-    return content
+    return (content || '')
       .replace(/```[\s\S]*?```/g, '')   // 代码块
       .replace(/`[^`]+`/g, '')          // 行内代码
       .replace(/#{1,6}\s/g, '')         // 标题
@@ -122,7 +103,7 @@ class NotesService {
 
   /** 内容预览（取正文前 50 字，去掉 Markdown 符号） */
   static preview(content) {
-    return content
+    return (content || '')
       .replace(/```[\s\S]*?```/g, '[代码]')
       .replace(/#{1,6}\s/g, '')
       .replace(/[*_~>`\[\]!]/g, '')

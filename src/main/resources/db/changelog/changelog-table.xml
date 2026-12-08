@@ -263,4 +263,151 @@
             <column name="remind_at"/>
         </createIndex>
     </changeSet>
+
+    <!-- ============ 多用户数据隔离（owner 字段） ============ -->
+
+    <!-- 工具收藏 - 分类表加 owner -->
+    <changeSet id="202612081031" author="work-assistant">
+        <addColumn tableName="tool_category">
+            <column name="owner" type="VARCHAR(64)"/>
+        </addColumn>
+        <update tableName="tool_category">
+            <column name="owner" value="admin"/>
+            <where>owner IS NULL</where>
+        </update>
+        <addNotNullConstraint tableName="tool_category" columnName="owner" columnDataType="VARCHAR(64)"/>
+        <!-- 唯一约束从 name 改为 (owner, name)，允许不同用户建同名分类 -->
+        <dropUniqueConstraint tableName="tool_category" constraintName="uk_tool_category_name"/>
+        <addUniqueConstraint tableName="tool_category"
+                             columnNames="owner, name"
+                             constraintName="uk_tool_category_owner_name"/>
+    </changeSet>
+
+    <!-- 工具收藏 - 收藏表加 owner -->
+    <changeSet id="202612081032" author="work-assistant">
+        <addColumn tableName="tool_favorite">
+            <column name="owner" type="VARCHAR(64)"/>
+        </addColumn>
+        <update tableName="tool_favorite">
+            <column name="owner" value="admin"/>
+            <where>owner IS NULL</where>
+        </update>
+        <addNotNullConstraint tableName="tool_favorite" columnName="owner" columnDataType="VARCHAR(64)"/>
+    </changeSet>
+
+    <!-- 打卡记录表加 owner -->
+    <changeSet id="202612081033" author="work-assistant">
+        <addColumn tableName="hrms_card_record">
+            <column name="owner" type="VARCHAR(64)"/>
+        </addColumn>
+        <update tableName="hrms_card_record">
+            <column name="owner" value="admin"/>
+            <where>owner IS NULL</where>
+        </update>
+        <addNotNullConstraint tableName="hrms_card_record" columnName="owner" columnDataType="VARCHAR(64)"/>
+        <createIndex tableName="hrms_card_record" indexName="idx_hrms_card_record_owner">
+            <column name="owner"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- 通知配置表加 owner -->
+    <changeSet id="202612081034" author="work-assistant">
+        <addColumn tableName="hrms_notify_config">
+            <column name="owner" type="VARCHAR(64)"/>
+        </addColumn>
+        <update tableName="hrms_notify_config">
+            <column name="owner" value="admin"/>
+            <where>owner IS NULL</where>
+        </update>
+        <addNotNullConstraint tableName="hrms_notify_config" columnName="owner" columnDataType="VARCHAR(64)"/>
+    </changeSet>
+
+    <!-- 定时提醒 user_name 统一为 owner -->
+    <changeSet id="202612081035" author="work-assistant">
+        <renameColumn tableName="reminder"
+                      oldColumnName="user_name"
+                      newColumnName="owner"
+                      columnDataType="VARCHAR(128)"/>
+        <dropIndex tableName="reminder" indexName="idx_reminder_user_name"/>
+        <createIndex tableName="reminder" indexName="idx_reminder_owner">
+            <column name="owner"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- 工作笔记表 -->
+    <changeSet id="202612081036" author="work-assistant">
+        <createTable tableName="note">
+            <column name="id" type="VARCHAR(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="note_pkey"/>
+            </column>
+            <column name="owner" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="version_num" type="INTEGER" defaultValueNumeric="0"/>
+        </createTable>
+        <createIndex tableName="note" indexName="idx_note_owner">
+            <column name="owner"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- 待办事项表 -->
+    <changeSet id="202612081037" author="work-assistant">
+        <createTable tableName="todo">
+            <column name="id" type="VARCHAR(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="todo_pkey"/>
+            </column>
+            <column name="owner" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="desc" type="VARCHAR(1000)"/>
+            <column name="priority" type="VARCHAR(20)"/>
+            <column name="due_date" type="VARCHAR(10)"/>
+            <column name="tags" type="VARCHAR(500)"/>
+            <column name="done" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="done_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="version_num" type="INTEGER" defaultValueNumeric="0"/>
+        </createTable>
+        <createIndex tableName="todo" indexName="idx_todo_owner">
+            <column name="owner"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- 限流黑名单表：支持按账户（USER）或 IP（IP）拉黑，供限流拦截器实时判定 -->
+    <changeSet id="202612081114" author="work-assistant">
+        <createTable tableName="rate_limit_block">
+            <column name="id" type="VARCHAR(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="rate_limit_block_pkey"/>
+            </column>
+            <column name="target_type" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_value" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reason" type="VARCHAR(512)"/>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="operator" type="VARCHAR(64)"/>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+        </createTable>
+        <addUniqueConstraint tableName="rate_limit_block"
+                             columnNames="target_type, target_value"
+                             constraintName="uk_rate_limit_block_type_value"/>
+        <createIndex tableName="rate_limit_block" indexName="idx_rate_limit_block_enabled">
+            <column name="enabled"/>
+        </createIndex>
+    </changeSet>
 </databaseChangeLog>

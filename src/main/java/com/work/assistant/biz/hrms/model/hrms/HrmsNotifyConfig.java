@@ -80,6 +80,12 @@ public class HrmsNotifyConfig {
   @Column(name = "hrms_token")
   private String hrmsToken;
 
+  /**
+   * 所属用户（数据隔离，每个用户维护自己的 HR 系统地址与通知渠道）
+   */
+  @Column(name = "owner", nullable = false)
+  private String owner;
+
   @Version
   @Column(name = "version_num")
   private Integer versionNum = 0;

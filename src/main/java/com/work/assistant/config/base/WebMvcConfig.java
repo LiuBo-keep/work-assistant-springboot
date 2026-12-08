@@ -2,6 +2,7 @@ package com.work.assistant.config.base;
 
 import com.work.assistant.config.apimonitor.ApiCallInterceptor;
 import com.work.assistant.config.ratelimit.RateLimitInterceptor;
+import com.work.assistant.config.ratelimit.UserRateLimitInterceptor;
 import com.work.assistant.config.security.AuthInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +21,7 @@ public class WebMvcConfig
 
   private final RateLimitInterceptor rateLimitInterceptor;
   private final AuthInterceptor authInterceptor;
+  private final UserRateLimitInterceptor userRateLimitInterceptor;
   private final ApiCallInterceptor apiCallInterceptor;
 
   @Override
@@ -40,6 +42,10 @@ public class WebMvcConfig
         .addPathPatterns("/api/**")
         .excludePathPatterns(
             "/api/v1/token");
+
+    // 用户级限流：在鉴权之后执行，按用户（owner）维度对标注 @RateLimit 的接口限流。
+    registry.addInterceptor(userRateLimitInterceptor)
+        .addPathPatterns("/api/**");
 
     // 接口调用记录：最后执行（可读取鉴权写入的 authUserName），仅记录 /api 业务接口。
     registry.addInterceptor(apiCallInterceptor)

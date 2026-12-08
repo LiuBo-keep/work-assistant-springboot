@@ -38,9 +38,11 @@ public class HrmsCardRecordService {
     this.toHrmsCardRecordPageResponseConvert = toHrmsCardRecordPageResponseConvert;
   }
 
-  public PageResponse<HrmsCardRecordPageResponse> page(Integer pageNumber, Integer pageSize, HrmsCardRecordPageRequest pageRequest) {
+  public PageResponse<HrmsCardRecordPageResponse> page(Integer pageNumber, Integer pageSize, HrmsCardRecordPageRequest pageRequest, String owner) {
     QHrmsCardRecord qHrmsCardRecord = QHrmsCardRecord.hrmsCardRecord;
     BooleanBuilder booleanBuilder = new BooleanBuilder();
+    // 数据隔离：仅查询当前用户
+    booleanBuilder.and(qHrmsCardRecord.owner.eq(owner));
     if (ObjectUtils.isNotEmpty(pageRequest.getClockInType())) {
       booleanBuilder.and(qHrmsCardRecord.clockInType.eq(pageRequest.getClockInType()));
     }
@@ -69,16 +71,16 @@ public class HrmsCardRecordService {
   /**
    * 同步打卡信息
    */
-  public void refresh(HrmsCardRecordRefreshRequest request) {
+  public void refresh(HrmsCardRecordRefreshRequest request, String owner) {
     if (ObjectUtils.isNotEmpty(request.getClockInType())) {
       if (CheckInType.CHECK_IN_AT_WORK.equals(request.getClockInType())) {
-        hrmsCardRecordPullManager.pullMorning();
+        hrmsCardRecordPullManager.pullMorning(owner);
       } else {
-        hrmsCardRecordPullManager.pullAfternoon();
+        hrmsCardRecordPullManager.pullAfternoon(owner);
       }
     } else {
-      hrmsCardRecordPullManager.pullMorning();
-      hrmsCardRecordPullManager.pullAfternoon();
+      hrmsCardRecordPullManager.pullMorning(owner);
+      hrmsCardRecordPullManager.pullAfternoon(owner);
     }
   }
 }

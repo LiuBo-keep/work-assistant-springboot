@@ -6,8 +6,10 @@ import com.work.assistant.biz.hrms.metadata.HrmsNotifyConfigSaveRequest;
 import com.work.assistant.biz.hrms.metadata.HrmsTestPullResponse;
 import com.work.assistant.biz.hrms.service.HrmsNotifyConfigService;
 import com.work.assistant.common.hrms.CheckInType;
+import com.work.assistant.config.ratelimit.RateLimit;
 import com.work.assistant.scheduled.hrms.job.HrmsCheckInNotificationJob;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,32 +35,36 @@ public class HrmsNotifyConfigController {
     this.hrmsCheckInNotificationJob = hrmsCheckInNotificationJob;
   }
 
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/save")
-  public void save(@RequestBody HrmsNotifyConfigSaveRequest request) {
-    hrmsNotifyConfigService.save(request);
+  public void save(@RequestAttribute("authUserName") String owner,
+                   @RequestBody HrmsNotifyConfigSaveRequest request) {
+    hrmsNotifyConfigService.save(request, owner);
   }
 
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/query")
-  public HrmsNotifyConfigQueryResponse query() {
-    return hrmsNotifyConfigService.query();
+  public HrmsNotifyConfigQueryResponse query(@RequestAttribute("authUserName") String owner) {
+    return hrmsNotifyConfigService.query(owner);
   }
 
   /**
    * 测试：主动拉取当天打卡记录，若已打卡则推送打卡成功通知。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/test-pull")
-  public HrmsTestPullResponse testPull() {
+  public HrmsTestPullResponse testPull(@RequestAttribute("authUserName") String owner) {
     // 主动拉取上班、下班打卡记录（不等待，避免阻塞用户）
-    hrmsCardRecordPullManager.pull(CheckInType.CHECK_IN_AT_WORK, false);
-    hrmsCardRecordPullManager.pull(CheckInType.CHECK_OUT_AT_WORK, false);
+    hrmsCardRecordPullManager.pull(owner, CheckInType.CHECK_IN_AT_WORK, false);
+    hrmsCardRecordPullManager.pull(owner, CheckInType.CHECK_OUT_AT_WORK, false);
 
     // 检测并推送打卡成功通知
     HrmsTestPullResponse response = new HrmsTestPullResponse();
     response.setMorningNotified(
-        hrmsCheckInNotificationJob.checkAndNotify(CheckInType.CHECK_IN_AT_WORK, "上班打卡成功")
+        hrmsCheckInNotificationJob.checkAndNotify(owner, CheckInType.CHECK_IN_AT_WORK, "上班打卡成功")
     );
     response.setAfternoonNotified(
-        hrmsCheckInNotificationJob.checkAndNotify(CheckInType.CHECK_OUT_AT_WORK, "下班打卡成功")
+        hrmsCheckInNotificationJob.checkAndNotify(owner, CheckInType.CHECK_OUT_AT_WORK, "下班打卡成功")
     );
     return response;
   }

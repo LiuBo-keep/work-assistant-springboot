@@ -4,8 +4,6 @@ import com.work.assistant.biz.hrms.model.hrms.HrmsNotifyConfig;
 import com.work.assistant.biz.hrms.repository.HrmsNotifyConfigRepository;
 import com.work.assistant.external.notify.enums.NotifyType;
 import com.work.assistant.external.notify.model.NotifyConfigInfo;
-import java.util.List;
-import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,21 +23,20 @@ public class NotifyConfigProvider {
     this.hrmsNotifyConfigRepository = hrmsNotifyConfigRepository;
   }
 
-  public NotifyConfigInfo getNotifyConfig(NotifyType notifyType) {
+  public NotifyConfigInfo getNotifyConfig(NotifyType notifyType, String owner) {
 
-    List<HrmsNotifyConfig> all = hrmsNotifyConfigRepository.findAll();
-    if (CollectionUtils.isEmpty(all) || Boolean.FALSE.equals(all.getFirst().getEnabled())) {
+    HrmsNotifyConfig config = hrmsNotifyConfigRepository.findByOwnerAndEnabledTrue(owner);
+    if (config == null || Boolean.FALSE.equals(config.getEnabled())) {
       return null;
     }
 
     NotifyConfigInfo notifyConfigInfo = new NotifyConfigInfo();
-    HrmsNotifyConfig first = all.getFirst();
     if (NotifyType.DING_TALK.equals(notifyType)) {
-      notifyConfigInfo.setDingTalkUrl(first.getDingTalkUrl());
+      notifyConfigInfo.setDingTalkUrl(config.getDingTalkUrl());
     }
     if (NotifyType.PUSH_PLUS.equals(notifyType)) {
-      notifyConfigInfo.setPushPlusUrl(first.getPushPlusUrl());
-      notifyConfigInfo.setPushPlusToken(first.getPushPlusToken());
+      notifyConfigInfo.setPushPlusUrl(config.getPushPlusUrl());
+      notifyConfigInfo.setPushPlusToken(config.getPushPlusToken());
     }
     return notifyConfigInfo;
   }
