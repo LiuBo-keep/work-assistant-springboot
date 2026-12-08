@@ -18,6 +18,12 @@
         </createTable>
     </changeSet>
 
+    <changeSet id="202611301020" author="aidan.liu">
+        <addColumn tableName="hrms_card_record">
+            <column name="notified" type="BOOLEAN" defaultValueBoolean="false"/>
+        </addColumn>
+    </changeSet>
+
     <changeSet id="202605141542" author="aidan.liu">
         <createTable tableName="hrms_notify_config">
             <column name="id" type="VARCHAR(255)">

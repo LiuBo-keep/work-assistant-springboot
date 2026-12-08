@@ -551,8 +551,8 @@ async function removeReminder(id) {
 async function testNotify(r) {
   try {
     const res = await reminderService.test(r.id)
-    // 后端返回是否推送成功；若成功，前端不再重复弹窗
-    if (res.data?.data === true) {
+    // 后端直接返回 { success: true }，推送已由 SSE 链路完成，前端不再重复弹窗
+    if (res.data?.success === true) {
       // 已由 SSE 链路推送，等待 EventSource 收到即可
     }
   } catch (e) {

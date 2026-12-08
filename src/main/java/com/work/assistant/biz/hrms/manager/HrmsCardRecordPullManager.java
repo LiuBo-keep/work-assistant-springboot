@@ -70,10 +70,23 @@ public class HrmsCardRecordPullManager {
 
 
   public void pull(CheckInType checkInType) {
+    pull(checkInType, true);
+  }
+
+  /**
+   * 拉取打卡记录。
+   *
+   * @param checkInType 打卡类型
+   * @param delay       是否在拉取前等待 30 秒（等待 HRMS 数据产生）。
+   *                    定时任务传 true；测试按钮主动拉取传 false，避免阻塞用户。
+   */
+  public void pull(CheckInType checkInType, boolean delay) {
 
     try {
       lock.lock();
-      TimeUnit.SECONDS.sleep(30);
+      if (delay) {
+        TimeUnit.SECONDS.sleep(30);
+      }
       HrmsNotifyConfig config = hrmsNotifyConfigRepository.findEnabledConfig();
       if (config == null) {
         log.warn("hrms notify config not enabled");

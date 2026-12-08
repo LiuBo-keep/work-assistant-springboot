@@ -70,6 +70,14 @@ public class HrmsCardRecord {
   @Column(name = "clock_in_time")
   private LocalDateTime clockInTime;
 
+  /**
+   * 是否已发送打卡成功通知。
+   *
+   * <p>用于避免定时任务高频轮询时对同一条打卡记录重复发送通知。
+   */
+  @Column(name = "notified")
+  private Boolean notified = Boolean.FALSE;
+
   @Version
   @Column(name = "version_num")
   private Integer versionNum = 0;
