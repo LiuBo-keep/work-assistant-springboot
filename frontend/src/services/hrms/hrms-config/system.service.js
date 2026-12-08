@@ -16,6 +16,10 @@ class SystemService extends BaseService {
       data: data
     })
   }
+
+  testPull() {
+    return super.post(`/api/v1/hrms/notify-config/test-pull`)
+  }
 }
 
 export default new SystemService()

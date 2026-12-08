@@ -5,7 +5,7 @@
 
     <groupId>com.work.assistant</groupId>
     <artifactId>work-assistant</artifactId>
-    <version>0.0.6</version>
+    <version>0.0.6-1</version>
     <name>work-assistant</name>
 
     <description>工作助手</description>
@@ -74,6 +74,8 @@
         <retrofit.version>2.9.0</retrofit.version>
         <!-- https://mvnrepository.com/artifact/org.apache.commons/commons-text -->
         <org.apache.commons.version>1.11.0</org.apache.commons.version>
+        <!-- https://mvnrepository.com/artifact/io.jsonwebtoken/jjwt-api -->
+        <jjwt.version>0.12.6</jjwt.version>
 
 
         <dist.dir>${project.build.directory}/dist</dist.dir>
@@ -141,6 +143,25 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- JWT 令牌（jjwt）：签发/校验标准 JWT（HS256） -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>${jjwt.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>${jjwt.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
         <dependency>

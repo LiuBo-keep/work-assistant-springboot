@@ -100,6 +100,7 @@
         <!-- 底部按钮 -->
         <div class="form-footer">
           <el-button @click="resetForm">重置</el-button>
+          <el-button :loading="testing" @click="testPull">测试拉取通知</el-button>
           <el-button type="primary" :loading="loading" @click="save">保存配置</el-button>
         </div>
       </el-form>
@@ -115,6 +116,7 @@ import systemService from '@/services/hrms/hrms-config/system.service'
 
 const configFormRef = ref()
 const loading = ref(false)
+const testing = ref(false)
 
 const NOTIFY_CHANNEL_OPTIONS = [
   {label: '微信', value: 'WECHAT'},
@@ -180,6 +182,35 @@ async function save() {
 function resetForm() {
   configFormRef.value?.resetFields()
   Object.assign(form, DEFAULT_FORM)
+}
+
+async function testPull() {
+  testing.value = true
+  try {
+    const res = await systemService.testPull()
+    if (res.code !== 200) return ElNotification.error({message: res.error || '测试失败'})
+
+    const {morningNotified = false, afternoonNotified = false} = res.data || {}
+
+    if (morningNotified || afternoonNotified) {
+      const parts = []
+      if (morningNotified) parts.push('上班打卡')
+      if (afternoonNotified) parts.push('下班打卡')
+      ElNotification.success({
+        title: '测试完成',
+        message: `已检测到打卡记录并推送通知：${parts.join('、')}`
+      })
+    } else {
+      ElNotification.warning({
+        title: '测试完成',
+        message: '未检测到打卡记录，未推送任何通知'
+      })
+    }
+  } catch (e) {
+    ElNotification.error({message: e.message || '测试失败'})
+  } finally {
+    testing.value = false
+  }
 }
 
 onMounted(() => getConfig())

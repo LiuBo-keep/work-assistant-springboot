@@ -18,6 +18,12 @@
         </createTable>
     </changeSet>
 
+    <changeSet id="202611301020" author="aidan.liu">
+        <addColumn tableName="hrms_card_record">
+            <column name="notified" type="BOOLEAN" defaultValueBoolean="false"/>
+        </addColumn>
+    </changeSet>
+
     <changeSet id="202605141542" author="aidan.liu">
         <createTable tableName="hrms_notify_config">
             <column name="id" type="VARCHAR(255)">
@@ -217,5 +223,44 @@
             <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
             <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
         </createTable>
+    </changeSet>
+
+    <!-- 定时提醒表 -->
+    <changeSet id="202611281730" author="work-assistant">
+        <createTable tableName="reminder">
+            <column name="id" type="VARCHAR(255)">
+                <constraints nullable="false" primaryKey="true" primaryKeyName="reminder_pkey"/>
+            </column>
+            <column name="user_name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(500)"/>
+            <column name="category" type="VARCHAR(20)"/>
+            <column name="repeat_type" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="weekdays" type="VARCHAR(20)"/>
+            <column name="trigger_time" type="VARCHAR(5)"/>
+            <column name="remind_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="notify_channel" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_fired_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="created_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+            <column name="updated_at" type="TIMESTAMP WITHOUT TIME ZONE"/>
+        </createTable>
+        <createIndex tableName="reminder" indexName="idx_reminder_user_name">
+            <column name="user_name"/>
+        </createIndex>
+        <createIndex tableName="reminder" indexName="idx_reminder_scan">
+            <column name="enabled"/>
+            <column name="remind_at"/>
+        </createIndex>
     </changeSet>
 </databaseChangeLog>

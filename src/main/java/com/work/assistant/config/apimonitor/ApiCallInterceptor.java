@@ -46,6 +46,11 @@ public class ApiCallInterceptor implements HandlerInterceptor {
       if (!path.startsWith("/api/") || path.startsWith(MONITOR_PATH_PREFIX)) {
         return;
       }
+      // SSE 长连接（如提醒实时推送）持续挂起，不计入接口调用统计
+      String accept = request.getHeader("Accept");
+      if (accept != null && accept.contains("text/event-stream")) {
+        return;
+      }
 
       long start = (long) request.getAttribute(START_TIME_ATTR);
       long durationMs = System.currentTimeMillis() - start;

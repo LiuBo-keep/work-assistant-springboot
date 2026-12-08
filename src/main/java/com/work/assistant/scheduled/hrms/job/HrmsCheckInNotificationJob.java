@@ -13,9 +13,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * 下班打卡提醒定时任务。
+ * 打卡成功通知定时任务。
  *
- * <p>在约定时间检查员工是否已下班打卡，未打卡则通过通知渠道发送提醒。
+ * <p>在约定时间检查员工是否已完成打卡，仅在检测到打卡记录时发送"打卡成功"通知，
+ * 未打卡时不做任何操作。
  *
  * @author work-assistant
  */
@@ -44,43 +45,53 @@ public class HrmsCheckInNotificationJob {
   }
 
   /**
-   * 上班打卡提醒
+   * 上班打卡成功通知
    */
   public void morningCheckInNotification() {
 
-    notifyIfNotCheckIn(
+    notifyIfCheckedIn(
         CheckInType.CHECK_IN_AT_WORK,
-        "上班打卡提醒"
+        "上班打卡成功"
     );
   }
 
   /**
-   * 下班打卡提醒
+   * 下班打卡成功通知
    */
   public void afternoonCheckInNotification() {
 
-    notifyIfNotCheckIn(
+    notifyIfCheckedIn(
         CheckInType.CHECK_OUT_AT_WORK,
-        "下班打卡提醒"
+        "下班打卡成功"
     );
   }
 
   /**
-   * 未打卡通知
-   * <p>
-   * 逻辑：
-   * 1. 查询今日是否已打卡
-   * 2. 未打卡则发送通知
+   * 测试用：检测当天某类型打卡记录，若已打卡且未通知则推送打卡成功通知。
+   *
+   * @return true 表示已推送通知；false 表示未打卡或已通知过（无需推送）。
    */
-  private void notifyIfNotCheckIn(CheckInType checkInType,
-                                  String title) {
+  public boolean checkAndNotify(CheckInType checkInType, String title) {
+    return notifyIfCheckedIn(checkInType, title);
+  }
+
+  /**
+   * 打卡成功通知
+   * <p>
+   * 逻辑（仅当用户完成打卡后才发送通知，未打卡不做任何操作）：
+   * 1. 查询今日是否已打卡
+   * 2. 未打卡 -> 直接返回，不发送任何通知
+   * 3. 已打卡且尚未通知 -> 发送"打卡成功"通知，并标记为已通知（避免重复发送）
+   */
+  private boolean notifyIfCheckedIn(CheckInType checkInType,
+                                    String title) {
 
     try {
 
       HrmsNotifyConfig config = hrmsNotifyConfigRepository.findEnabledConfig();
       if (config == null) {
         log.warn("hrms notify config not enabled");
-        return;
+        return false;
       }
 
       LocalDate today = LocalDate.now();
@@ -88,21 +99,31 @@ public class HrmsCheckInNotificationJob {
       // 查询当天打卡记录
       HrmsCardRecord hrmsCardRecord = hrmsCardRecordRepository.findByClockInDateAndClockInType(today, checkInType);
 
-      // 已打卡
-      if (hrmsCardRecord != null) {
-        log.info("already checked in, date={}, type={}", today, checkInType);
-        return;
+      // 未打卡：不做任何操作
+      if (hrmsCardRecord == null) {
+        return false;
       }
 
-      // 构建通知请求
+      // 已打卡但已发送过通知：跳过，避免重复
+      if (Boolean.TRUE.equals(hrmsCardRecord.getNotified())) {
+        return false;
+      }
+
+      // 构建打卡成功通知请求
       NotifyRequest notifyRequest = buildNotifyRequest(checkInType, title);
 
       // 执行通知
       notifyManager.notify(notifyRequest);
 
-      log.info("check in notification success, type={}", checkInType);
+      // 标记已通知
+      hrmsCardRecord.setNotified(Boolean.TRUE);
+      hrmsCardRecordRepository.save(hrmsCardRecord);
+
+      log.info("check in success notification sent, type={}", checkInType);
+      return true;
     } catch (Exception e) {
       log.error("check in notification error, type={}", checkInType, e);
+      return false;
     }
   }
 
@@ -144,7 +165,7 @@ public class HrmsCheckInNotificationJob {
 
     StringBuilder builder = new StringBuilder();
 
-    builder.append("## HRMS 打卡提醒")
+    builder.append("## HRMS 打卡通知")
         .append("\n\n");
 
     builder.append("> 日期：")
@@ -153,23 +174,19 @@ public class HrmsCheckInNotificationJob {
 
     if (CheckInType.CHECK_IN_AT_WORK.equals(checkInType)) {
 
-      builder.append("### 上班打卡提醒")
+      builder.append("### 上班打卡成功")
           .append("\n\n")
-          .append("- 还未检测到上班打卡")
+          .append("- 已检测到上班打卡记录")
           .append("\n")
-          .append("- 请及时完成打卡")
-          .append("\n")
-          .append("- 避免影响考勤")
+          .append("- 打卡完成")
           .append("\n");
 
     } else {
-      builder.append("### 下班打卡提醒")
+      builder.append("### 下班打卡成功")
           .append("\n\n")
-          .append("- 还未检测到下班打卡")
+          .append("- 已检测到下班打卡记录")
           .append("\n")
-          .append("- 下班前请记得打卡")
-          .append("\n")
-          .append("- 避免遗漏考勤")
+          .append("- 打卡完成")
           .append("\n");
     }
 
