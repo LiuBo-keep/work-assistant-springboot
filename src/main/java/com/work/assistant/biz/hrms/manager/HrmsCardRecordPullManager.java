@@ -52,55 +52,45 @@ public class HrmsCardRecordPullManager {
   }
 
   /**
-   * 上午拉取
+   * 上午拉取（指定用户）
    */
-  public void pullMorning() {
-    pull(CheckInType.CHECK_IN_AT_WORK);
+  public void pullMorning(String owner) {
+    pull(owner, CheckInType.CHECK_IN_AT_WORK, false);
   }
 
   /**
-   * 下午拉取
+   * 下午拉取（指定用户）
    */
-  public void pullAfternoon() {
+  public void pullAfternoon(String owner) {
     LocalTime now = LocalTime.now();
     if (now.isAfter(OFF_DUTY_TIME)) {
-      pull(CheckInType.CHECK_OUT_AT_WORK);
+      pull(owner, CheckInType.CHECK_OUT_AT_WORK, false);
     }
   }
 
-
-  public void pull(CheckInType checkInType) {
-    pull(checkInType, true);
-  }
-
   /**
-   * 拉取打卡记录。
-   *
-   * @param checkInType 打卡类型
-   * @param delay       是否在拉取前等待 30 秒（等待 HRMS 数据产生）。
-   *                    定时任务传 true；测试按钮主动拉取传 false，避免阻塞用户。
+   * 拉取指定用户的打卡记录（不等待，供定时任务遍历多个用户时使用）。
    */
-  public void pull(CheckInType checkInType, boolean delay) {
+  public void pull(String owner, CheckInType checkInType, boolean delay) {
 
     try {
       lock.lock();
       if (delay) {
         TimeUnit.SECONDS.sleep(30);
       }
-      HrmsNotifyConfig config = hrmsNotifyConfigRepository.findEnabledConfig();
+      HrmsNotifyConfig config = hrmsNotifyConfigRepository.findByOwnerAndEnabledTrue(owner);
       if (config == null) {
-        log.warn("hrms notify config not enabled");
         return;
       }
 
       LocalDate today = LocalDate.now();
 
-      // 幂等检查
+      // 幂等检查（限定当前用户）
       HrmsCardRecord existRecord =
-          hrmsCardRecordRepository.findByClockInDateAndClockInType(today, checkInType);
+          hrmsCardRecordRepository.findByOwnerAndClockInDateAndClockInType(owner, today, checkInType);
 
       if (existRecord != null) {
-        log.info("card record already exists, date={}, type={}", today, checkInType);
+        log.info("card record already exists, owner={}, date={}, type={}", owner, today, checkInType);
         return;
       }
 
@@ -111,20 +101,21 @@ public class HrmsCardRecordPullManager {
           );
 
       if (response == null) {
-        log.warn("query hrms card record response is null");
+        log.warn("query hrms card record response is null, owner={}", owner);
         return;
       }
 
-      HrmsCardRecord record = buildRecord(response, checkInType);
+      HrmsCardRecord record = buildRecord(response, checkInType, owner);
 
       // 只处理当天数据
-      if (!record.getClockInTime().toLocalDate().equals(LocalDate.now())) {
+      if (record.getClockInTime() == null
+          || !record.getClockInTime().toLocalDate().equals(LocalDate.now())) {
         return;
       }
 
       if (CheckInType.CHECK_OUT_AT_WORK.equals(checkInType)) {
         HrmsCardRecord hrmsCardRecord =
-            hrmsCardRecordRepository.findByClockInDateAndClockInType(LocalDate.now(), CheckInType.CHECK_IN_AT_WORK);
+            hrmsCardRecordRepository.findByOwnerAndClockInDateAndClockInType(owner, LocalDate.now(), CheckInType.CHECK_IN_AT_WORK);
         if (ObjectUtils.isNotEmpty(hrmsCardRecord) &&
             sameMinute(hrmsCardRecord.getClockInTime(), record.getClockInTime())) {
           return;
@@ -133,12 +124,13 @@ public class HrmsCardRecordPullManager {
 
       hrmsCardRecordRepository.save(record);
 
-      log.info("save hrms card record success, type={}, employeeId={}",
+      log.info("save hrms card record success, owner={}, type={}, employeeId={}",
+          owner,
           checkInType,
           record.getEmployeeId());
 
     } catch (Exception e) {
-      log.error("pull hrms card record error", e);
+      log.error("pull hrms card record error, owner={}", owner, e);
     } finally {
       lock.unlock();
     }
@@ -148,7 +140,8 @@ public class HrmsCardRecordPullManager {
    * DTO -> Entity
    */
   private HrmsCardRecord buildRecord(HrmsCardRecordResponse response,
-                                     CheckInType checkInType) {
+                                     CheckInType checkInType,
+                                     String owner) {
 
     HrmsCardRecord record = new HrmsCardRecord();
 
@@ -157,6 +150,7 @@ public class HrmsCardRecordPullManager {
     record.setCnName(response.getCnName());
     record.setEnName(response.getEnName());
     record.setClockInType(checkInType);
+    record.setOwner(owner);
 
     if (StringUtils.isNotBlank(response.getClockInTime())) {
 

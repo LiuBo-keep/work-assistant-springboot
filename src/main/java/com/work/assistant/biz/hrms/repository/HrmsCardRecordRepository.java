@@ -18,4 +18,14 @@ public interface HrmsCardRecordRepository extends JpaRepository<HrmsCardRecord, 
 
 
     HrmsCardRecord findByClockInDateAndClockInType(LocalDate date, CheckInType checkInType);
+
+    /**
+     * 查询指定用户某天某类型的打卡记录。
+     *
+     * @param owner       所属用户
+     * @param date        打卡日期
+     * @param checkInType 打卡类型
+     * @return 打卡记录，无则 {@code null}
+     */
+    HrmsCardRecord findByOwnerAndClockInDateAndClockInType(String owner, LocalDate date, CheckInType checkInType);
 }

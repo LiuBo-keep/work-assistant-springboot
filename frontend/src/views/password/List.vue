@@ -173,7 +173,8 @@ async function doSearch() {
     const raw = await passwordService.search({ keyword: keyword.value, category: filterCategory.value })
     tableData.value = raw.map(item => ({ ...item, _show: false }))
   } catch (e) {
-    ElMessage.error(e.message || '加载失败')
+    console.error('[密码页] search 异常：', e, '| message=', e?.message, '| error=', e?.error, '| code=', e?.code)
+    ElMessage.error(e.message || e.error || '加载失败')
   } finally {
     loading.value = false
   }

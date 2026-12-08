@@ -19,11 +19,11 @@ public class HrmsCardRecordPullJob {
     this.hrmsCardRecordPullManager = hrmsCardRecordPullManager;
   }
 
-  public void pullMorning() {
-    hrmsCardRecordPullManager.pullMorning();
+  public void pullMorning(String owner) {
+    hrmsCardRecordPullManager.pullMorning(owner);
   }
 
-  public void pullAfternoon() {
-    hrmsCardRecordPullManager.pullAfternoon();
+  public void pullAfternoon(String owner) {
+    hrmsCardRecordPullManager.pullAfternoon(owner);
   }
 }

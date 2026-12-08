@@ -3,6 +3,7 @@ package com.work.assistant.biz.backup.controller;
 import com.work.assistant.biz.backup.model.DatabaseBackup;
 import com.work.assistant.biz.backup.service.DatabaseBackupService;
 import com.work.assistant.common.response.RestResponse;
+import com.work.assistant.config.ratelimit.RateLimit;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +42,7 @@ public class DatabaseBackupController {
   /**
    * 备份记录列表（时间倒序）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/list")
   public RestResponse list() {
     List<DatabaseBackup> list = backupService.list();
@@ -53,6 +55,7 @@ public class DatabaseBackupController {
    * <p>不传 {@code tables} 参数（或传空）时执行全量备份；
    * 传入表名清单时仅备份所选表的数据（部分备份）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/backup")
   public RestResponse backup(@RequestParam(value = "tables", required = false) List<String> tables) {
     DatabaseBackup record = backupService.backup(tables);
@@ -65,6 +68,7 @@ public class DatabaseBackupController {
   /**
    * 列出可备份的表名清单（供「部分备份」选择）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/tables")
   public RestResponse tables() {
     List<String> tables = backupService.listTables();
@@ -74,6 +78,7 @@ public class DatabaseBackupController {
   /**
    * 导入备份文件（上传 .sql 脚本并执行）。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @PostMapping("/import")
   public RestResponse importSql(@RequestParam("file") MultipartFile file) {
     try {
@@ -90,6 +95,7 @@ public class DatabaseBackupController {
   /**
    * 下载备份文件。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @GetMapping("/download/{id}")
   public ResponseEntity<ByteArrayResource> download(@PathVariable("id") String id) {
     DatabaseBackup record = backupService.findById(id);
@@ -116,6 +122,7 @@ public class DatabaseBackupController {
   /**
    * 删除备份记录及文件。
    */
+  @RateLimit(limit = 10, window = 1, message = "操作过于频繁，请稍后再试")
   @DeleteMapping("/{id}")
   public RestResponse delete(@PathVariable("id") String id) {
     backupService.delete(id);
